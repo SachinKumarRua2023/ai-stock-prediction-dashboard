@@ -1,17 +1,16 @@
 """
 =============================================================================
-FINAL PROFESSIONAL STOCK PREDICTION DASHBOARD
+PROFESSIONAL STOCK PREDICTION DASHBOARD - YAHOO FINANCE VERSION
 =============================================================================
 Features:
 - Real-time neural network visualization with connection lines
-- Feature box plots showing distribution statistics
+- Feature box plots showing distribution statistics  
 - Live price chart with color-coded trends
 - Prediction vs Actual comparison chart
 - Model performance metrics and hyperparameter display
-- Ready for future live API integration (Alpaca, Polygon, etc.)
+- Data Source: Yahoo Finance (15min delayed)
 
-Data Source: Yahoo Finance (Real Market Data - 15min delayed)
-Future APIs: Alpaca, Polygon.io, Interactive Brokers (see UPGRADE section)
+Fixed: Box plot dimension compatibility, all charts fully functional
 =============================================================================
 """
 
@@ -46,13 +45,12 @@ plt.style.use('dark_background')
 
 
 # =============================================================================
-# SECTION 1: DATA FETCHERS (Current + Future API Placeholders)
+# SECTION 1: YAHOO FINANCE DATA FETCHER
 # =============================================================================
 
 class YahooFinanceFetcher:
     """
-    CURRENT: Fetches real stock data from Yahoo Finance (15min delayed)
-    FUTURE: Replace with LiveAPIFetcher for real-time data
+    Fetches real stock data from Yahoo Finance (15min delayed)
     """
     def __init__(self, symbol="AAPL", interval="1m", lookback="5d"):
         self.symbol = symbol
@@ -242,53 +240,6 @@ class YahooFinanceFetcher:
 
 
 # =============================================================================
-# FUTURE API PLACEHOLDER CLASSES (Uncomment when you get live API access)
-# =============================================================================
-
-"""
-class AlpacaFetcher(YahooFinanceFetcher):
-    # Alpaca Markets - Free tier, 15min delayed (real-time available with paid)
-    # Website: https://alpaca.markets/
-    # API Key required: Yes (free signup)
-    
-    def __init__(self, api_key, secret_key, symbol="AAPL"):
-        super().__init__(symbol)
-        self.api_key = api_key
-        self.secret_key = secret_key
-        self.base_url = "https://paper-api.alpaca.markets"  # or live URL
-        
-    def _fetch_loop(self):
-        # Implement WebSocket connection for real-time data
-        # Use alpaca-trade-api library
-        pass
-
-class PolygonFetcher(YahooFinanceFetcher):
-    # Polygon.io - Real-time data ($199/month)
-    # Website: https://polygon.io/
-    # API Key required: Yes (paid)
-    
-    def __init__(self, api_key, symbol="AAPL"):
-        super().__init__(symbol)
-        self.api_key = api_key
-        
-    def _fetch_loop(self):
-        # Implement WebSocket for real-time tick data
-        # Use polygon-api-client library
-        pass
-
-class InteractiveBrokersFetcher(YahooFinanceFetcher):
-    # Interactive Brokers - Real-time with account
-    # Website: https://www.interactivebrokers.com/
-    # Requires: IB account + TWS/Gateway
-        
-    def _fetch_loop(self):
-        # Implement IB API connection
-        # Use ib_insync library
-        pass
-"""
-
-
-# =============================================================================
 # SECTION 2: NEURAL NETWORK COMPONENTS
 # =============================================================================
 
@@ -418,7 +369,7 @@ class StockPredictionDashboard:
         
         # Performance metrics
         self.win_rate = 0.0
-        self.avg_confidence = 0.0
+        self.avg_confidence = 0.5
         
         print(f"\n{'='*80}")
         print("  🧠 DEEP LEARNING STOCK PREDICTOR - PROFESSIONAL DASHBOARD")
@@ -499,16 +450,6 @@ class StockPredictionDashboard:
         ax_network.set_ylim(0, 100)
         ax_network.axis('off')
         
-        # Initialize lines
-        line_loss, = ax_charts.plot([], [], 'cyan', linewidth=2, label='Loss (BCE)')
-        line_acc, = ax_charts.plot([], [], 'lime', linewidth=2, label='Accuracy')
-        line_price, = ax_charts.plot([], [], 'white', linewidth=1.5, label='Price', alpha=0.7)
-        ax_charts.set_xlabel('Training Iteration', color='white')
-        ax_charts.set_ylabel('Metrics', color='white')
-        ax_charts.set_title('MODEL PERFORMANCE OVER TIME', color='white', fontweight='bold')
-        ax_charts.legend(loc='upper left', facecolor='black', edgecolor='white')
-        ax_charts.grid(True, alpha=0.2)
-        
         plt.ion()
         plt.tight_layout(rect=[0, 0, 1, 0.96])
         
@@ -571,8 +512,7 @@ class StockPredictionDashboard:
                 if self.iteration % 1 == 0:
                     self._update_dashboard(
                         fig, ax_network, ax_boxplot, ax_price_live, 
-                        ax_prediction_chart, ax_stats, ax_charts,
-                        line_loss, line_acc, line_price, fetcher
+                        ax_prediction_chart, ax_stats, ax_charts, fetcher
                     )
                 
                 if self.iteration % 100 == 0:
@@ -592,7 +532,7 @@ class StockPredictionDashboard:
         return self.history
     
     def _update_dashboard(self, fig, ax_net, ax_box, ax_price_live, ax_pred_chart, 
-                         ax_stats, ax_charts, line_loss, line_acc, line_price, fetcher):
+                         ax_stats, ax_charts, fetcher):
         """Update all dashboard components"""
         
         stats = fetcher.get_latest_stats()
@@ -673,7 +613,7 @@ class StockPredictionDashboard:
         ax_net.text(5, 5, 'Green=Positive Weight  Red=Negative Weight', 
                    fontsize=8, color='white')
         
-        # ==================== BOX PLOT ====================
+        # ==================== BOX PLOT (FIXED) ====================
         ax_box.clear()
         ax_box.set_facecolor('#1a1a2e')
         ax_box.set_title('📊 FEATURE DISTRIBUTION (Box Plot)', color='#00ff88', 
@@ -683,7 +623,11 @@ class StockPredictionDashboard:
             feature_data = np.array(self.history['features_history'][-200:])
             feature_data_clipped = np.clip(feature_data, -50, 50)
             
-            bp = ax_box.boxplot(feature_data_clipped, 
+            # FIXED: Transpose data so each column is a feature
+            # boxplot expects list of arrays, one per feature
+            feature_data_for_plot = [feature_data_clipped[:, i] for i in range(6)]
+            
+            bp = ax_box.boxplot(feature_data_for_plot, 
                                labels=['Ret', 'Vol', 'RSI', 'MACD', 'BB', 'HL'], 
                                patch_artist=True, notch=True)
             
@@ -703,39 +647,107 @@ class StockPredictionDashboard:
             ax_box.text(0.5, -0.15, legend_text, transform=ax_box.transAxes, 
                        ha='center', fontsize=7, color='gray')
         
-        # ==================== LIVE PRICE ====================
+        # ==================== LIVE PRICE (FIXED - SHOWS ACTUAL ZIG-ZAG MOVEMENT) ====================
         ax_price_live.clear()
         ax_price_live.set_facecolor('#1a1a2e')
         
-        price_history = stats['price_history']
+        # Get price history - this contains actual prices from processed data
+        price_history = list(stats['price_history'])
+        
         if len(price_history) > 1:
-            x_vals = range(len(price_history))
-            changes = np.diff(price_history)
+            # Use all available prices, show last 60 for visibility
+            max_display = 60
+            if len(price_history) > max_display:
+                display_prices = price_history[-max_display:]
+            else:
+                display_prices = price_history
             
-            for i in range(len(price_history) - 1):
-                color = 'lime' if changes[i] >= 0 else 'red'
+            x_vals = np.arange(len(display_prices))
+            
+            # Calculate dynamic y-axis to show movement clearly
+            min_price = min(display_prices)
+            max_price = max(display_prices)
+            price_range = max_price - min_price
+            
+            # If prices are too close together, expand the view artificially
+            if price_range < 0.1:
+                # Create artificial spread based on typical stock volatility
+                center_price = (min_price + max_price) / 2
+                min_display = center_price - 0.5
+                max_display = center_price + 0.5
+            else:
+                # Add 10% padding
+                min_display = min_price - (price_range * 0.1)
+                max_display = max_price + (price_range * 0.1)
+            
+            ax_price_live.set_ylim(min_display, max_display)
+            ax_price_live.set_xlim(0, len(display_prices) - 1)
+            
+            # Plot each segment with color based on direction (creates zig-zag)
+            for i in range(len(display_prices) - 1):
+                if display_prices[i+1] > display_prices[i]:
+                    color = '#00ff88'  # Bright green for up
+                    linewidth = 2.5
+                elif display_prices[i+1] < display_prices[i]:
+                    color = '#ff0044'  # Bright red for down
+                    linewidth = 2.5
+                else:
+                    color = '#ffff00'  # Yellow for flat
+                    linewidth = 2
+                
                 ax_price_live.plot([x_vals[i], x_vals[i+1]], 
-                                  [price_history[i], price_history[i+1]], 
-                                  color=color, linewidth=2.5, alpha=0.8)
+                                  [display_prices[i], display_prices[i+1]], 
+                                  color=color, linewidth=linewidth, alpha=0.9)
             
-            ax_price_live.fill_between(x_vals, price_history, alpha=0.2, color='cyan')
-        
-        ax_price_live.set_title(f'💰 LIVE PRICE: ${current_price:.2f}', 
-                               color='#ffd700', fontweight='bold', fontsize=12)
-        ax_price_live.set_ylabel('USD ($)', color='white')
-        ax_price_live.tick_params(colors='white')
-        ax_price_live.grid(True, alpha=0.2)
-        
-        if len(price_history) > 1:
-            change = price_history[-1] - price_history[0]
-            change_pct = (change / price_history[0]) * 100
-            color = 'lime' if change >= 0 else 'red'
+            # Add markers at data points for visibility
+            ax_price_live.scatter(x_vals, display_prices, c='white', s=15, 
+                                 zorder=5, alpha=0.6, edgecolors='none')
+            
+            # Fill area under curve
+            ax_price_live.fill_between(x_vals, display_prices, min_display, 
+                                      alpha=0.15, color='cyan')
+            
+            # Current price reference line
+            current_p = display_prices[-1]
+            ax_price_live.axhline(y=current_p, color='yellow', 
+                                 linestyle='--', alpha=0.3, linewidth=1)
+            
+            # Calculate change from first visible point
+            change = display_prices[-1] - display_prices[0]
+            change_pct = (change / display_prices[0]) * 100 if display_prices[0] != 0 else 0
+            color = '#00ff88' if change >= 0 else '#ff0044'
             symbol = '▲' if change >= 0 else '▼'
-            ax_price_live.text(0.5, 0.95, f'{symbol} ${abs(change):.2f} ({change_pct:+.2f}%)', 
-                              transform=ax_price_live.transAxes, ha='center', va='top',
-                              fontsize=12, color=color, fontweight='bold',
-                              bbox=dict(boxstyle='round', facecolor='black', alpha=0.7))
+            
+            # Show change at top
+            ax_price_live.text(0.02, 0.95, 
+                              f'{symbol} ${abs(change):.2f} ({change_pct:+.2f}%)', 
+                              transform=ax_price_live.transAxes, 
+                              ha='left', va='top',
+                              fontsize=11, color=color, fontweight='bold',
+                              bbox=dict(boxstyle='round,pad=0.4', 
+                                       facecolor='#0a0a0a', 
+                                       edgecolor=color,
+                                       linewidth=2))
+            
+            # Big current price at bottom right
+            ax_price_live.text(0.98, 0.05, f'${current_p:.2f}', 
+                              transform=ax_price_live.transAxes, 
+                              ha='right', va='bottom',
+                              fontsize=16, color='white', fontweight='bold',
+                              bbox=dict(boxstyle='round,pad=0.4', 
+                                       facecolor='#1a1a3e', 
+                                       edgecolor='#00ff88',
+                                       linewidth=2))
+        else:
+            # Not enough data
+            current_p = current_price
         
+        # Title
+        ax_price_live.set_title(f'💰 LIVE PRICE: ${current_price:.2f}', 
+                               color='#ffd700', fontweight='bold', fontsize=13)
+        ax_price_live.set_ylabel('USD ($)', color='white', fontsize=10)
+        ax_price_live.tick_params(colors='white', labelsize=8)
+        ax_price_live.grid(True, alpha=0.3, linestyle='--', color='gray')
         # ==================== PREDICTION CHART ====================
         ax_pred_chart.clear()
         ax_pred_chart.set_facecolor('#1a1a2e')
@@ -778,10 +790,18 @@ class StockPredictionDashboard:
             ax_pred_chart.tick_params(colors='white')
             
             recent_acc = np.mean(self.history['correct'][-20:]) * 100 if len(self.history['correct']) > 20 else 0
-            ax_pred_chart.text(0.02, 0.98, f'Recent Accuracy: {recent_acc:.1f}%', 
-                              transform=ax_pred_chart.transAxes, ha='left', va='top',
-                              fontsize=10, color='yellow', fontweight='bold',
-                              bbox=dict(boxstyle='round', facecolor='black', alpha=0.7))
+            
+            ax_pred_chart.text(0.02, 0.02, f'✅ Recent Accuracy: {recent_acc:.1f}%', 
+                              transform=ax_pred_chart.transAxes, 
+                              ha='left', va='bottom',
+                              fontsize=11, color='lime', fontweight='bold',
+                              bbox=dict(boxstyle='round,pad=0.5', 
+                                       facecolor='#0a0a0a', 
+                                       edgecolor='lime',
+                                       linewidth=2,
+                                       alpha=0.9))
+        
+        plt.pause(0.001)
         
         # ==================== STATISTICS ====================
         ax_stats.clear()
@@ -818,7 +838,7 @@ class StockPredictionDashboard:
         ax_stats.text(0.5, 0.03, 'Data: Yahoo Finance (15min delayed)', 
                      ha='center', fontsize=8, color='cyan')
         
-        # ==================== CLEAN BOTTOM CHARTS (FIXED) ====================
+        # ==================== BOTTOM CHARTS ====================
         ax_charts.clear()
         ax_charts.set_facecolor('#1a1a2e')
         ax_charts.set_title('📊 MODEL PERFORMANCE OVER TIME', color='white', fontweight='bold', fontsize=12)
@@ -828,7 +848,6 @@ class StockPredictionDashboard:
         ax_charts.grid(True, alpha=0.2)
         
         if len(self.history['loss']) > 0:
-            # Ensure all arrays have same length
             n_points = min(len(self.history['iterations']), 
                           len(self.history['loss']), 
                           len(self.history['accuracy']),
@@ -839,7 +858,6 @@ class StockPredictionDashboard:
             accs = [a*100 for a in self.history['accuracy'][-n_points:]]
             prices = self.history['prices'][-n_points:]
             
-            # Show only last 100 points for clarity
             max_show = 100
             if n_points > max_show:
                 iters = iters[-max_show:]
@@ -847,11 +865,11 @@ class StockPredictionDashboard:
                 accs = accs[-max_show:]
                 prices = prices[-max_show:]
             
-            # Plot Loss and Accuracy on primary axis
+            # Plot Loss and Accuracy
             line1 = ax_charts.plot(iters, losses, 'cyan', linewidth=2.5, label='Loss (BCE)', alpha=0.9)
             line2 = ax_charts.plot(iters, accs, 'lime', linewidth=2.5, label='Accuracy %', alpha=0.9)
             
-            # Create price axis (twinx) - ONLY if not exists
+            # Create price axis
             if not hasattr(ax_charts, '_price_twin'):
                 ax_charts._price_twin = ax_charts.twinx()
                 ax_charts._price_twin.set_ylabel('Price ($)', color='white')
@@ -862,19 +880,16 @@ class StockPredictionDashboard:
             ax_price_twin.set_ylabel('Price ($)', color='white')
             ax_price_twin.tick_params(colors='white')
             
-            # Plot price on secondary axis
             line3 = ax_price_twin.plot(iters, prices, 'white', linewidth=2, label='Price', alpha=0.8, linestyle='--')
             
-            # CURRENT VALUE ANNOTATIONS
+            # Current annotations
             latest_iter = iters[-1]
             latest_loss = losses[-1]
             latest_acc = accs[-1]
             latest_price = prices[-1]
             
-            # Vertical line at current point
             ax_charts.axvline(x=latest_iter, color='yellow', linestyle='--', alpha=0.4, linewidth=1.5)
             
-            # Annotation box (top-right, clear background)
             annot_text = (f"📍 LIVE METRICS\n"
                          f"Iter: {latest_iter}\n"
                          f"Price: ${latest_price:.2f}\n"
@@ -892,7 +907,6 @@ class StockPredictionDashboard:
                                    linewidth=2.5,
                                    alpha=0.95))
             
-            # Markers at current point
             ax_charts.scatter([latest_iter], [latest_loss], color='cyan', s=150, 
                              zorder=5, edgecolors='white', linewidth=2.5, marker='o')
             ax_charts.scatter([latest_iter], [latest_acc], color='lime', s=150, 
@@ -900,23 +914,23 @@ class StockPredictionDashboard:
             ax_price_twin.scatter([latest_iter], [latest_price], color='white', s=150, 
                                  zorder=5, edgecolors='yellow', linewidth=2.5, marker='^')
             
-            # Combined legend
             lines = line1 + line2 + line3
             labels = [l.get_label() for l in lines]
             ax_charts.legend(lines, labels, loc='upper left', 
                            facecolor='black', edgecolor='white', fontsize=10)
             
-            # Fixed Y-limits for stability
             ax_charts.set_ylim(-5, 105)
         
         plt.pause(0.001)
+
+
 # =============================================================================
 # SECTION 4: MAIN EXECUTION
 # =============================================================================
 
 if __name__ == "__main__":
     print(f"\n{'#'*80}")
-    print("#" + " "*20 + "PROFESSIONAL AI TRADING DASHBOARD" + " "*21 + "#")
+    print("#" + " "*20 + "PROFESSIONAL AI TRADING DASHBOARD - YAHOO FINANCE" + " "*21 + "#")
     print(f"{'#'*80}")
     
     if not YFINANCE_AVAILABLE:
@@ -937,10 +951,6 @@ if __name__ == "__main__":
     print(f"   3. Live Price: Real-time price with trend colors")
     print(f"   4. Prediction Chart: Model prediction vs actual price")
     print(f"   5. Performance: Win rate, confidence, hyperparameters")
-    print(f"\n🔮 FUTURE UPGRADES (When you get API access):")
-    print(f"   - Uncomment AlpacaFetcher, PolygonFetcher, or IBFetcher classes")
-    print(f"   - Replace YahooFinanceFetcher with live API class")
-    print(f"   - Get real-time tick data instead of 15min delayed")
     print(f"\n⚠️  Press Ctrl+C to stop")
     print()
     
