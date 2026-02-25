@@ -1,0 +1,23 @@
+
+---
+
+## requirements.txt
+
+```txt
+# Core Dependencies
+numpy>=1.21.0
+matplotlib>=3.5.0
+scikit-learn>=1.0.0
+
+# Data Fetching
+yfinance>=0.2.0
+pandas>=1.3.0
+
+# Optional: For future API integrations
+# alpaca-trade-api>=3.0.0      # Alpaca Markets
+# polygon-api-client>=1.0.0    # Polygon.io
+# ib-insync>=0.9.70            # Interactive Brokers
+
+# Development
+# jupyter>=1.0.0               # For notebooks
+# pytest>=7.0.0                # For testing
